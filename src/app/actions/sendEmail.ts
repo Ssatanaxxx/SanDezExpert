@@ -63,7 +63,8 @@ export async function handleOrder(formData: FormData) {
   const { userName, userPhone, serviceName } = validatedFields.data;
   const finalService = serviceName || "Не указана";
 
-  try {
+try {
+    // 1. Отправка в Telegram с безопасным HTML-форматированием
     const telegramPromise = fetch(
       `https://api.telegram.org/bot${process.env.TELEGRAM_BOT_TOKEN}/sendMessage`,
       {
@@ -71,31 +72,53 @@ export async function handleOrder(formData: FormData) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           chat_id: process.env.TELEGRAM_CHAT_ID,
-          text: `🚀 *Новый заказ!*\n\n👤 *Имя:* ${userName}\n📞 *Телефон:* ${userPhone}\n🛠 *Услуга:* ${finalService}`,
-          parse_mode: "Markdown",
+          // Переписали на HTML теги <b> вместо звездочек, чтобы ничего не ломалось
+          text: `🚀 <b>Новый заказ!</b>\n\n👤 <b>Имя:</b> ${userName}\n📞 <b>Телефон:</b> ${userPhone}\n🛠 <b>Услуга:</b> ${finalService}`,
+          parse_mode: "HTML", 
         }),
       }
-    );
-
-    const emailPromise = resend.emails.send({
-      from: "SandezExpert <info@sandezexpert.kz>",
-      to: ["sandezexpert@gmail.com"],
-      subject: `Новая заявка: ${userName} | SANDEZEXPERT`,
-      html: `
-        <div style="font-family: sans-serif; padding: 20px; border: 1px solid #eee;">
-          <h2 style="color: #0066FF;">Новая заявка с сайта SANDEZEXPERT.kz</h2>
-          <p><strong>Имя:</strong> ${userName}</p>
-          <p><strong>Телефон:</strong> ${userPhone}</p>
-          <p><strong>Услуга/Сообщение:</strong> ${finalService}</p>
-        </div>
-      `,
+    ).then(async (res) => {
+      // Если Телеграм вернул ошибку (например, неверный токен или chat_id), 
+      // мы логируем её, но не даем уронить Promise.all
+      if (!res.ok) {
+        const errData = await res.json();
+        console.error("Ошибка Telegram API:", errData);
+      }
+      return res;
+    }).catch(err => {
+      console.error("Сетевая ошибка при запросе к Telegram:", err);
+      return null;
     });
 
+    // 2. Отправка через Resend (теперь с официального домена!)
+    const emailPromise = (async () => {
+      try {
+        return await resend.emails.send({
+          // 🎉 Домен подтвержден, смело включаем твою родную почту!
+          from: "SandezExpert <info@sandezexpert.kz>",
+          to: ["sandezexpert@gmail.com"],
+          subject: `Новая заявка: ${userName} | SANDEZEXPERT`,
+          html: `
+            <div style="font-family: sans-serif; padding: 20px; border: 1px solid #eee;">
+              <h2 style="color: #0066FF;">Новая заявка с сайта SANDEZEXPERT.kz</h2>
+              <p><strong>Имя:</strong> ${userName}</p>
+              <p><strong>Телефон:</strong> ${userPhone}</p>
+              <p><strong>Услуга/Сообщение:</strong> ${finalService}</p>
+            </div>
+          `,
+        });
+      } catch (resendError) {
+        console.error("ОШИБКА RESEND (Почта не ушла):", resendError);
+        return null;
+      }
+    })();
+
+    // Ждем выполнения обоих промисов
     await Promise.all([telegramPromise, emailPromise]);
 
     return { success: true };
   } catch (err) {
-    console.error("Server Error:", err);
+    console.error("Глобальная ошибка Server Action:", err);
     return { error: "Ошибка сервера при отправке. Попробуйте позже." };
   }
 }
