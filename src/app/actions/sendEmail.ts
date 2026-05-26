@@ -79,7 +79,7 @@ export async function handleOrder(formData: FormData) {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             chat_id: chatId,
-            text: `🚀 <b>Новый заказ!</b>\n\n👤 <b>Имя:</b> ${userName}\n📞 <b>Телефон:</b> ${userPhone}\n🛠 <b>Услуга:</b> ${finalService}`,
+            text: ` <b>Новый заказ!</b>\n\n👤 <b>Имя:</b> ${userName}\n <b>Телефон:</b> ${userPhone}\n <b>Услуга:</b> ${finalService}`,
             parse_mode: "HTML",
           }),
         });
@@ -140,7 +140,7 @@ export async function testTelegram() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         chat_id: chatId,
-        text: "✅ Тестовое сообщение: Система уведомлений SANDEZEXPERT активна!",
+        text: "Система уведомлений SANDEZEXPERT активна!",
       }),
     });
 
