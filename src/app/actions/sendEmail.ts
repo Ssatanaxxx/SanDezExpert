@@ -20,19 +20,39 @@ const schema = z.object({
   serviceName: z.string().max(500, "Сообщение слишком длинное").optional(),
 });
 
-const redis = new Redis({
-  url: process.env.UPSTASH_REDIS_REST_URL!,
-  token: process.env.UPSTASH_REDIS_REST_TOKEN!,
-});
+// const redis = new Redis({
+//   url: process.env.UPSTASH_REDIS_REST_URL!,
+//   token: process.env.UPSTASH_REDIS_REST_TOKEN!,
+// });
 
-const resend = new Resend(process.env.RESEND_API_KEY!);
+// const resend = new Resend(process.env.RESEND_API_KEY!);
 
-const ratelimit = new Ratelimit({
-  redis: redis,
-  limiter: Ratelimit.slidingWindow(1, "60 s"),
-});
+// const ratelimit = new Ratelimit({
+//   redis: redis,
+//   limiter: Ratelimit.slidingWindow(1, "60 s"),
+// });
 
 export async function handleOrder(formData: FormData) {
+  const redisURL = process.env.UPSTASH_REDIS_REST_URL;
+  const redisToken = process.env.UPSTASH_REDIS_REST_TOKEN;
+  const resendKey = process.env.RESEND_API_KEY;
+
+  if (!redisToken || !redisURL || !resendKey) {
+    console.error("Жуть, какая ошибка, ключи не дошли до моего сервера", {
+      hasUrl: !!redisURL,
+      hasToken: !!redisToken,
+      hasResend: !!resendKey
+    })
+    return {error: "Внутреняя ошибка конфигураций сервера"};
+  }
+
+  const redis = new Redis({url: redisURL, token: redisToken});
+  const resend = new Resend(resendKey)
+
+  const ratelimit = new Ratelimit({
+    redis: redis,
+    limiter: Ratelimit.slidingWindow(1, "60s")
+  })
   const botTrap = formData.get("website_trap");
   if (botTrap) return { success: true };
 
@@ -54,8 +74,8 @@ export async function handleOrder(formData: FormData) {
   if (!validatedFields.success) {
     return {
       error:
-        validatedFields.error.flatten().fieldErrors.userName?.[0] ||
-        validatedFields.error.flatten().fieldErrors.userPhone?.[0] ||
+        // validatedFields.error.flatten().fieldErrors.userName?.[0] ||
+        // validatedFields.error.flatten().fieldErrors.userPhone?.[0] ||
         "Ошибка в заполнении данных",
     };
   }
@@ -70,7 +90,7 @@ export async function handleOrder(formData: FormData) {
         const chatId = process.env.TELEGRAM_CHAT_ID;
 
         if (!token || !chatId) {
-          console.error("ОШИБКА TELEGRAM: Не заданы переменные TELEGRAM_BOT_TOKEN или TELEGRAM_CHAT_ID в env!");
+          console.error("ОШИБКА TELEGRAM: Не заданы переменные TELEGRAM_BOT_TOKEN или TELEGRAM_CHAT_ID в env, не уверен точно");
           return null;
         }
 
@@ -79,7 +99,7 @@ export async function handleOrder(formData: FormData) {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             chat_id: chatId,
-            text: ` <b>Новый заказ!</b>\n\n👤 <b>Имя:</b> ${userName}\n <b>Телефон:</b> ${userPhone}\n <b>Услуга:</b> ${finalService}`,
+            text: ` <b>Новый заказ!</b>\n\n <b>Имя:</b> ${userName}\n <b>Телефон:</b> ${userPhone}\n <b>Услуга:</b> ${finalService}`,
             parse_mode: "HTML",
           }),
         });
@@ -126,28 +146,28 @@ export async function handleOrder(formData: FormData) {
   }
 }
 
-export async function testTelegram() {
-  const token = process.env.TELEGRAM_BOT_TOKEN;
-  const chatId = process.env.TELEGRAM_CHAT_ID;
+// export async function testTelegram() {
+//   const token = process.env.TELEGRAM_BOT_TOKEN;
+//   const chatId = process.env.TELEGRAM_CHAT_ID;
 
-  if (!token || !chatId) {
-    return { error: "Переменные окружения Telegram не настроены" };
-  }
+//   if (!token || !chatId) {
+//     return { error: "Переменные окружения Telegram не настроены" };
+//   }
 
-  try {
-    const res = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        chat_id: chatId,
-        text: "Система уведомлений SANDEZEXPERT активна!",
-      }),
-    });
+//   try {
+//     const res = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+//       method: "POST",
+//       headers: { "Content-Type": "application/json" },
+//       body: JSON.stringify({
+//         chat_id: chatId,
+//         text: "Система уведомлений SANDEZEXPERT активна!",
+//       }),
+//     });
 
-    const data = await res.json();
-    return data;
-  } catch (err) {
-    console.error("Ошибка в testTelegram:", err);
-    return { error: "Не удалось отправить тестовое сообщение" };
-  }
-}
+//     const data = await res.json();
+//     return data;
+//   } catch (err) {
+//     console.error("Ошибка в testTelegram:", err);
+//     return { error: "Не удалось отправить тестовое сообщение" };
+//   }
+// }
