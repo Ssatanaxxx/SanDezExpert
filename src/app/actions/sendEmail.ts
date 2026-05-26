@@ -64,7 +64,6 @@ export async function handleOrder(formData: FormData) {
   const finalService = serviceName || "Не указана";
 
   try {
-    // 1. Сначала запускаем отправку в Telegram
     const telegramPromise = fetch(
       `https://api.telegram.org/bot${process.env.TELEGRAM_BOT_TOKEN}/sendMessage`,
       {
@@ -75,43 +74,28 @@ export async function handleOrder(formData: FormData) {
           text: `🚀 *Новый заказ!*\n\n👤 *Имя:* ${userName}\n📞 *Телефон:* ${userPhone}\n🛠 *Услуга:* ${finalService}`,
           parse_mode: "Markdown",
         }),
-      },
+      }
     );
 
-    // Безопасная обёртка для Resend, чтобы его падение не ломало сайт
-    const emailPromise = (async () => {
-      try {
-        return await resend.emails.send({
-          // ⚠️ ВРЕМЕННО, пока домен pending/failed, используй тестовый email от Resend:
-          from: "SandezExpert <onboarding@resend.dev>",
+    const emailPromise = resend.emails.send({
+      from: "SandezExpert <info@sandezexpert.kz>",
+      to: ["sandezexpert@gmail.com"],
+      subject: `Новая заявка: ${userName} | SANDEZEXPERT`,
+      html: `
+        <div style="font-family: sans-serif; padding: 20px; border: 1px solid #eee;">
+          <h2 style="color: #0066FF;">Новая заявка с сайта SANDEZEXPERT.kz</h2>
+          <p><strong>Имя:</strong> ${userName}</p>
+          <p><strong>Телефон:</strong> ${userPhone}</p>
+          <p><strong>Услуга/Сообщение:</strong> ${finalService}</p>
+        </div>
+      `,
+    });
 
-          // 💡 Когда исправишь DNS и домен станет Verified, вернешь свою строчку:
-          // from: "SandezExpert <info@sandezexpert.kz>",
-
-          to: ["sandezexpert@gmail.com"],
-          subject: `Новая заявка: ${userName} | SANDEZEXPERT`,
-          html: `
-            <div style="font-family: sans-serif; padding: 20px; border: 1px solid #eee;">
-              <h2 style="color: #0066FF;">Новая заявка с сайта SANDEZEXPERT.kz</h2>
-              <p><strong>Имя:</strong> ${userName}</p>
-              <p><strong>Телефон:</strong> ${userPhone}</p>
-              <p><strong>Услуга/Сообщение:</strong> ${finalService}</p>
-            </div>
-          `,
-        });
-      } catch (resendError) {
-        // Если Resend упал, мы просто пишем об этом в логи сервера, не ломая отправку
-        console.error("ОШИБКА RESEND (Почта не ушла):", resendError);
-        return null;
-      }
-    })();
-
-    // Ждем выполнения обоих промисов
     await Promise.all([telegramPromise, emailPromise]);
 
     return { success: true };
   } catch (err) {
-    console.error("Глобальная ошибка Server Action:", err);
+    console.error("Server Error:", err);
     return { error: "Ошибка сервера при отправке. Попробуйте позже." };
   }
 }
