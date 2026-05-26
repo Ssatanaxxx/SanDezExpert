@@ -63,38 +63,42 @@ export async function handleOrder(formData: FormData) {
   const { userName, userPhone, serviceName } = validatedFields.data;
   const finalService = serviceName || "Не указана";
 
-try {
-    // 1. Отправка в Telegram с безопасным HTML-форматированием
-    const telegramPromise = fetch(
-      `https://api.telegram.org/bot${process.env.TELEGRAM_BOT_TOKEN}/sendMessage`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          chat_id: process.env.TELEGRAM_CHAT_ID,
-          // Переписали на HTML теги <b> вместо звездочек, чтобы ничего не ломалось
-          text: `🚀 <b>Новый заказ!</b>\n\n👤 <b>Имя:</b> ${userName}\n📞 <b>Телефон:</b> ${userPhone}\n🛠 <b>Услуга:</b> ${finalService}`,
-          parse_mode: "HTML", 
-        }),
-      }
-    ).then(async (res) => {
-      // Если Телеграм вернул ошибку (например, неверный токен или chat_id), 
-      // мы логируем её, но не даем уронить Promise.all
-      if (!res.ok) {
-        const errData = await res.json();
-        console.error("Ошибка Telegram API:", errData);
-      }
-      return res;
-    }).catch(err => {
-      console.error("Сетевая ошибка при запросе к Telegram:", err);
-      return null;
-    });
+  try {
+    const telegramPromise = (async () => {
+      try {
+        const token = process.env.TELEGRAM_BOT_TOKEN;
+        const chatId = process.env.TELEGRAM_CHAT_ID;
 
-    // 2. Отправка через Resend (теперь с официального домена!)
+        if (!token || !chatId) {
+          console.error("ОШИБКА TELEGRAM: Не заданы переменные TELEGRAM_BOT_TOKEN или TELEGRAM_CHAT_ID в env!");
+          return null;
+        }
+
+        const response = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            chat_id: chatId,
+            text: `🚀 <b>Новый заказ!</b>\n\n👤 <b>Имя:</b> ${userName}\n📞 <b>Телефон:</b> ${userPhone}\n🛠 <b>Услуга:</b> ${finalService}`,
+            parse_mode: "HTML",
+          }),
+        });
+
+        if (!response.ok) {
+          const errorData = await response.json();
+          console.error("Telegram API вернул ошибку:", errorData);
+        }
+
+        return response;
+      } catch (tgError) {
+        console.error("Сетевая ошибка при запросе к Telegram:", tgError);
+        return null;
+      }
+    })();
+
     const emailPromise = (async () => {
       try {
         return await resend.emails.send({
-          // 🎉 Домен подтвержден, смело включаем твою родную почту!
           from: "SandezExpert <info@sandezexpert.kz>",
           to: ["sandezexpert@gmail.com"],
           subject: `Новая заявка: ${userName} | SANDEZEXPERT`,
@@ -113,7 +117,6 @@ try {
       }
     })();
 
-    // Ждем выполнения обоих промисов
     await Promise.all([telegramPromise, emailPromise]);
 
     return { success: true };
@@ -127,15 +130,24 @@ export async function testTelegram() {
   const token = process.env.TELEGRAM_BOT_TOKEN;
   const chatId = process.env.TELEGRAM_CHAT_ID;
 
-  const res = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      chat_id: chatId,
-      text: "✅ Тестовое сообщение: Система уведомлений SANDEZEXPERT активна!",
-    }),
-  });
+  if (!token || !chatId) {
+    return { error: "Переменные окружения Telegram не настроены" };
+  }
 
-  const data = await res.json();
-  return data;
+  try {
+    const res = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        chat_id: chatId,
+        text: "✅ Тестовое сообщение: Система уведомлений SANDEZEXPERT активна!",
+      }),
+    });
+
+    const data = await res.json();
+    return data;
+  } catch (err) {
+    console.error("Ошибка в testTelegram:", err);
+    return { error: "Не удалось отправить тестовое сообщение" };
+  }
 }
