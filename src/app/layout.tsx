@@ -19,10 +19,10 @@ export const metadata: Metadata = {
   icons: {
     icon: [
       { url: '/favicon/favicon.ico' },
-      { url: '/favicon/faviconIco.svg', type: 'image/svg+xml' },
+      { url: '/favicon/favicon.ico', type: 'image/svg+xml' },
     ],
     apple: [
-      { url: '/favicon/apple-favicon.png' },
+      { url: '/favicon/favicon.ico' },
     ],
   }
 };
